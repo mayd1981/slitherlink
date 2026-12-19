@@ -1,12 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
   <title id="title">Slitherlink</title>
-  <rect width="512" height="512" rx="112" fill="#1d4ed8"/>
-  <path d="M128 128H304V208H384V384H208V304H128Z" fill="none" stroke="#ffffff" stroke-width="28" stroke-linejoin="round"/>
-  <g fill="#ffffff">
-    <circle cx="128" cy="128" r="14"/><circle cx="304" cy="128" r="14"/>
-    <circle cx="304" cy="208" r="14"/><circle cx="384" cy="208" r="14"/>
-    <circle cx="384" cy="384" r="14"/><circle cx="208" cy="384" r="14"/>
-    <circle cx="208" cy="304" r="14"/><circle cx="128" cy="304" r="14"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f5c52"/>
+      <stop offset="1" stop-color="#082f2c"/>
+    </linearGradient>
+    <clipPath id="round"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#round)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <g stroke="#2c7d72" stroke-width="4" opacity=".55" stroke-linecap="round">
+      <path d="M100 100H412M100 204H412M100 308H412M100 412H412"/>
+      <path d="M100 100V412M204 100V412M308 100V412M412 100V412"/>
+    </g>
+    <g fill="#6bb8aa">
+      <circle cx="100" cy="100" r="8"/><circle cx="204" cy="100" r="8"/><circle cx="308" cy="100" r="8"/><circle cx="412" cy="100" r="8"/>
+      <circle cx="100" cy="204" r="8"/><circle cx="204" cy="204" r="8"/><circle cx="308" cy="204" r="8"/><circle cx="412" cy="204" r="8"/>
+      <circle cx="100" cy="308" r="8"/><circle cx="204" cy="308" r="8"/><circle cx="308" cy="308" r="8"/><circle cx="412" cy="308" r="8"/>
+      <circle cx="100" cy="412" r="8"/><circle cx="204" cy="412" r="8"/><circle cx="308" cy="412" r="8"/><circle cx="412" cy="412" r="8"/>
+    </g>
+    <path d="M204 100H308V204H412V412H308V308H204V412H100V204H204Z" fill="none" stroke="#061f1d" stroke-opacity=".35" stroke-width="28" stroke-linejoin="round" transform="translate(0 8)"/>
+    <path d="M204 100H308V204H412V412H308V308H204V412H100V204H204Z" fill="none" stroke="#fff6df" stroke-width="23" stroke-linejoin="round" stroke-linecap="round"/>
+    <g fill="#fff6df">
+      <circle cx="204" cy="100" r="12"/><circle cx="308" cy="100" r="12"/><circle cx="308" cy="204" r="12"/><circle cx="412" cy="204" r="12"/>
+      <circle cx="412" cy="412" r="12"/><circle cx="308" cy="412" r="12"/><circle cx="308" cy="308" r="12"/><circle cx="204" cy="308" r="12"/>
+      <circle cx="204" cy="412" r="12"/><circle cx="100" cy="412" r="12"/><circle cx="100" cy="204" r="12"/><circle cx="204" cy="204" r="12"/>
+    </g>
+    <rect x="214" y="214" width="84" height="84" rx="24" fill="#ff8a5b"/>
+    <text x="256" y="256" text-anchor="middle" dominant-baseline="central" font-family="Arial, Helvetica, sans-serif" font-size="62" font-weight="800" fill="#083a35">3</text>
   </g>
-  <text x="256" y="286" text-anchor="middle" font-family="Arial, sans-serif" font-size="96" font-weight="700" fill="#ffffff">3</text>
 </svg>

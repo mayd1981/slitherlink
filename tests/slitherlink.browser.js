@@ -379,7 +379,7 @@ async function main() {
       await page.goto(origin + '/'); await waitGame(page, 112);
       await page.goto(origin + APP_URL); await waitGame(page, 112);
       const caches = await page.evaluate(() => caches.keys());
-      assert.ok(caches.includes('slitherlink-1.0.0'));
+      assert.ok(caches.includes('slitherlink-1.0.1'));
       await context.close();
     });
 

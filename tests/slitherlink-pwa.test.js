@@ -105,8 +105,8 @@ test('all manifest icons exist and PNG dimensions match their declarations', () 
 
 test('service worker precaches only existing app files', async () => {
   const sw = loadServiceWorker([]);
-  assert.equal(sw.version.v, '1.0.0');
-  assert.equal(sw.version.date, '2026-12-19');
+  assert.equal(sw.version.v, '1.0.1');
+  assert.equal(sw.version.date, '2026-12-20');
   let pending;
   sw.listeners.install({ waitUntil: (promise) => { pending = promise; } });
   await pending;
@@ -125,7 +125,7 @@ test('service worker precaches only existing app files', async () => {
 });
 
 test('service worker deletes only its own old caches', async () => {
-  const current = 'slitherlink-1.0.0';
+  const current = 'slitherlink-1.0.1';
   const ownOld = 'slitherlink-0.9.0';
   const foreign = ['sudokumay-1.1.5', 'another-app-1.0.0'];
   const sw = loadServiceWorker([current, ownOld, ...foreign]);
