@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#eef1f6">
+<meta name="description" content="Slitherlink als offline spielbares Logikrätsel für Touch, Maus und Tastatur.">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="gaming">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Slitherlink">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<title>Slitherlink</title>
+<style>
+  :root{
+    --bg:#eef1f6;--panel:#ffffff;--text:#1b2333;--muted:#444c59;--grid:#7f8797;--dot:#2c3648;
+    --line:#1840b2;--cross:#444c59;--accent:#1d4ed8;--on-accent:#ffffff;--accent-soft:#a9bbf0;
+    --error:#b3261e;--error-soft:#f0d4d2;--hint:#09572f;--focus:#1d4ed8;--border:#7f8797;
+    --shadow:0 10px 30px rgba(20,30,60,.10);
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html{min-height:100%;background:var(--bg)}
+  body{
+    min-height:100dvh;margin:0;background:var(--bg);color:var(--text);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:1rem;line-height:1.5;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+    display:flex;justify-content:center;align-items:flex-start;
+    padding:max(16px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+  }
+  button,select{font:inherit}
+  button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  ::selection{background:var(--accent-soft);color:var(--text)}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  .theme-switching,.theme-switching *{transition:none!important}
+  .app{width:100%;max-width:520px;min-width:0;display:flex;flex-direction:column;gap:16px}
+  .head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .brand{min-width:0}
+  h1{margin:0;font-size:1.5rem;line-height:1.2;letter-spacing:-.02em;font-weight:700;text-wrap:balance}
+  .sub{display:block;color:var(--muted);font-size:.875rem;font-weight:500}
+  .stats{display:flex;gap:16px}
+  .stat{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
+  .stat .k{color:var(--muted);font-size:.75rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+  .stat .v{font-size:1rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .board-wrap{position:relative;width:100%}
+  #board-svg{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+  #edge-layer{position:absolute;inset:0}
+  .grid-line{stroke:var(--grid);stroke-width:.025;stroke-dasharray:.06 .1}
+  .solution-line{stroke:var(--line);stroke-width:.09;stroke-linecap:round}
+  .solution-line.hint,.cross-line.hint{stroke:var(--hint)}
+  .cross-line{stroke:var(--cross);stroke-width:.055;stroke-linecap:round}
+  .dot{fill:var(--dot)}
+  .conflict-cell{fill:var(--error-soft);stroke:var(--error);stroke-width:.04;stroke-dasharray:.12 .08}
+  .conflict-ring{fill:none;stroke:var(--error);stroke-width:.04;stroke-dasharray:.1 .07}
+  .conflict-mark{fill:var(--error);font-weight:700}
+  .hint-ring{fill:none;stroke:var(--hint);stroke-width:.025}
+  .edge-hit{
+    position:absolute;transform:translate(-50%,-50%);margin:0;padding:0;border:0;border-radius:6px;
+    background:transparent;cursor:crosshair;touch-action:none;
+  }
+  .edge-hit:focus-visible{outline:3px solid var(--focus);outline-offset:1px;background:var(--accent-soft)}
+  .board{
+    position:relative;width:100%;aspect-ratio:1/1;background:var(--panel);
+    border:2px solid var(--dot);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);
+    user-select:none;-webkit-user-select:none;touch-action:none;
+  }
+  .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .toolbar .primary{grid-column:1/-1}
+  .btn,.select{
+    min-width:0;min-height:44px;border:1px solid var(--border);border-radius:11px;
+    background:var(--panel);color:var(--text);font-weight:600;
+  }
+  .btn{padding:10px 12px;cursor:pointer}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.tool[aria-pressed="true"],.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  .select{width:100%;padding:9px 10px;font-size:1rem;cursor:pointer}
+  .foot{color:var(--muted);font-size:.75rem;line-height:1.5;text-align:start;overflow-wrap:break-word}
+  kbd{font:inherit;font-weight:700}
+  .overlay{
+    position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+    padding:18px;overflow-y:auto;overscroll-behavior:contain;background:rgba(20,28,45,.55);
+  }
+  .overlay-card{
+    width:100%;max-width:340px;padding:22px 20px;border:1px solid var(--border);border-radius:16px;
+    background:var(--panel);color:var(--text);box-shadow:var(--shadow);text-align:center;
+  }
+  .overlay-card h2{margin:0 0 6px;font-size:1.25rem;line-height:1.3;text-wrap:balance}
+  .overlay-card p{margin:0;color:var(--muted);font-size:.9375rem;line-height:1.55;text-wrap:pretty}
+  #ov-body{margin-top:14px;text-align:start}
+  #ov-body:empty{display:none}
+  #ov-body p{margin:0 0 10px}
+  #ov-body ul{margin:8px 0 12px;padding-inline-start:1.25rem}
+  #ov-body li{margin-bottom:6px}
+  .overlay-actions{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+  .spinner{width:26px;height:26px;margin:14px auto 0;border:3px solid var(--grid);border-top-color:var(--accent);border-radius:50%}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (hover:hover){
+    .btn:not(:disabled):hover{border-color:var(--focus);background:var(--accent-soft);color:var(--text)}
+    .btn.primary:not(:disabled):hover,.btn.tool[aria-pressed="true"]:not(:disabled):hover{background:var(--accent);color:var(--on-accent)}
+  }
+  @media (max-width:380px){
+    .actions{gap:6px}.btn{padding-inline:8px;font-size:.875rem}.stats{gap:10px}
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .btn{transition:background-color 150ms ease-out,border-color 150ms ease-out,color 150ms ease-out,transform 150ms ease-out}
+    .btn:not(:disabled):hover{transform:translateY(-1px)}
+    .btn:not(:disabled):active{transform:scale(.96)}
+    .overlay:not([hidden]){animation:fade 150ms ease-out}
+    .spinner{animation:spin .8s linear infinite}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .overlay:not([hidden]){animation:fade 150ms ease-out}
+    .spinner{animation:none}
+  }
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <header class="head">
+    <div class="brand"><h1>Slitherlink</h1><span class="sub" id="subtitle">7×7 · Mittel</span></div>
+    <div class="stats">
+      <div class="stat"><span class="k">Zeit</span><span class="v" id="timer">00:00</span></div>
+      <div class="stat"><span class="k">Tipps</span><span class="v" id="hints-used">0</span></div>
+    </div>
+  </header>
+  <div class="board-wrap"><div class="board" id="board" role="group" aria-label="Slitherlink-Spielfeld" aria-describedby="clue-summary" tabindex="0"><svg id="board-svg" aria-hidden="true"></svg><div id="edge-layer"></div><p id="clue-summary" class="sr-only"></p></div></div>
+  <div class="tools" role="group" aria-label="Werkzeug">
+    <button class="btn tool" id="tool-line" type="button" aria-pressed="true">Linie</button>
+    <button class="btn tool" id="tool-cross" type="button" aria-pressed="false">Kreuz</button>
+  </div>
+  <div class="actions">
+    <button class="btn" id="undo" type="button">Undo</button>
+    <button class="btn" id="hint" type="button">Tipp</button>
+    <button class="btn" id="rules" type="button">Regeln</button>
+  </div>
+  <div class="toolbar">
+    <select class="select" id="size" aria-label="Rastergröße">
+      <option value="5">5×5 · Leicht</option>
+      <option value="7" selected>7×7 · Mittel</option>
+      <option value="10">10×10 · Schwer</option>
+    </select>
+    <select class="select" id="theme" aria-label="Farbschema"></select>
+    <button class="btn primary" id="new-game" type="button">Neues Spiel</button>
+  </div>
+  <div class="foot" id="foot">Tasten: Pfeile wählen · Enter setzt · L Linie · X Kreuz · Strg+Z Undo · H Tipp</div>
+</main>
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="ov-title" aria-describedby="ov-text" tabindex="-1" hidden>
+  <div class="overlay-card">
+    <h2 id="ov-title"></h2><p id="ov-text"></p><div id="ov-body"></div><div class="overlay-actions" id="ov-actions"></div>
+  </div>
+</div>
+<div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<script id="core">
+(function () {
+  'use strict';
+
+  var UNKNOWN = -1;
+  var EMPTY = 0;
+  var LINE = 1;
+  var CROSS = 2;
+
+  function createGeometry(size) {
+    if (!Number.isInteger(size) || size < 1) throw new RangeError('Invalid grid size');
+    var horizontalCount = (size + 1) * size;
+    var edgeCount = 2 * horizontalCount;
+    var vertexCount = (size + 1) * (size + 1);
+    var edges = new Array(edgeCount);
+    var vertexEdges = Array.from({ length: vertexCount }, function () { return []; });
+    var cellEdges = new Array(size * size);
+
+    function addEdge(id, orientation, row, col, a, b, x, y) {
+      edges[id] = { id: id, orientation: orientation, row: row, col: col, a: a, b: b, midpoint: { x: x, y: y } };
+      vertexEdges[a].push(id);
+      vertexEdges[b].push(id);
+    }
+
+    for (var r = 0; r <= size; r++) {
+      for (var c = 0; c < size; c++) {
+        var h = r * size + c;
+        addEdge(h, 'h', r, c, r * (size + 1) + c, r * (size + 1) + c + 1, c + 0.5, r);
+      }
+    }
+    for (r = 0; r < size; r++) {
+      for (c = 0; c <= size; c++) {
+        var v = horizontalCount + r * (size + 1) + c;
+        addEdge(v, 'v', r, c, r * (size + 1) + c, (r + 1) * (size + 1) + c, c, r + 0.5);
+      }
+    }
+    for (r = 0; r < size; r++) {
+      for (c = 0; c < size; c++) {
+        cellEdges[r * size + c] = [
+          r * size + c,
+          horizontalCount + r * (size + 1) + c + 1,
+          (r + 1) * size + c,
+          horizontalCount + r * (size + 1) + c
+        ];
+      }
+    }
+
+    return {
+      size: size,
+      horizontalCount: horizontalCount,
+      edgeCount: edgeCount,
+      vertexCount: vertexCount,
+      edges: edges,
+      cellEdges: cellEdges,
+      vertexEdges: vertexEdges
+    };
+  }
+
+  function analyzeLines(g, edges) {
+    var degrees = new Array(g.vertexCount).fill(0);
+    var adjacency = Array.from({ length: g.vertexCount }, function () { return []; });
+    var usedCount = 0;
+    var start = -1;
+
+    for (var id = 0; id < g.edgeCount; id++) {
+      if (edges[id] !== LINE) continue;
+      var edge = g.edges[id];
+      degrees[edge.a]++;
+      degrees[edge.b]++;
+      adjacency[edge.a].push(edge.b);
+      adjacency[edge.b].push(edge.a);
+    }
+    for (var vertex = 0; vertex < g.vertexCount; vertex++) {
+      if (degrees[vertex] !== 0 && degrees[vertex] !== 2) {
+        return { degrees: degrees, singleLoop: false, usedCount: usedCount };
+      }
+      if (degrees[vertex] === 2) {
+        usedCount++;
+        if (start === -1) start = vertex;
+      }
+    }
+    if (start === -1) return { degrees: degrees, singleLoop: false, usedCount: 0 };
+
+    var visited = new Set();
+    var stack = [start];
+    while (stack.length) {
+      var current = stack.pop();
+      if (visited.has(current)) continue;
+      visited.add(current);
+      for (var i = 0; i < adjacency[current].length; i++) {
+        if (!visited.has(adjacency[current][i])) stack.push(adjacency[current][i]);
+      }
+    }
+    return { degrees: degrees, singleLoop: visited.size === usedCount, usedCount: usedCount };
+  }
+
+  function getConflicts(g, clues, edges) {
+    var cells = [];
+    var vertices = [];
+    var degrees = new Array(g.vertexCount).fill(0);
+
+    for (var id = 0; id < g.edgeCount; id++) {
+      if (edges[id] !== LINE) continue;
+      degrees[g.edges[id].a]++;
+      degrees[g.edges[id].b]++;
+    }
+    for (var vertex = 0; vertex < g.vertexCount; vertex++) {
+      if (degrees[vertex] > 2) vertices.push(vertex);
+    }
+
+    for (var cell = 0; cell < g.cellEdges.length; cell++) {
+      var clue = clues[cell];
+      if (clue === null || clue === undefined) continue;
+      var lineCount = 0;
+      var available = 0;
+      var ids = g.cellEdges[cell];
+      for (var i = 0; i < ids.length; i++) {
+        if (edges[ids[i]] === LINE) lineCount++;
+        else if (edges[ids[i]] === EMPTY || edges[ids[i]] === UNKNOWN) available++;
+      }
+      if (lineCount > clue || lineCount + available < clue) cells.push(cell);
+    }
+    return { cells: cells, vertices: vertices };
+  }
+
+  function isSolved(g, clues, edges) {
+    for (var cell = 0; cell < g.cellEdges.length; cell++) {
+      var clue = clues[cell];
+      if (clue === null || clue === undefined) continue;
+      var count = 0;
+      var ids = g.cellEdges[cell];
+      for (var i = 0; i < ids.length; i++) if (edges[ids[i]] === LINE) count++;
+      if (count !== clue) return false;
+    }
+    return analyzeLines(g, edges).singleLoop;
+  }
+
+  function put(states, id, value, log) {
+    if (states[id] === value) return 0;
+    if (states[id] !== UNKNOWN) return -1;
+    states[id] = value;
+    log.push(id);
+    return 1;
+  }
+
+  function undo(states, log, marker) {
+    while (log.length > marker) states[log.pop()] = UNKNOWN;
+  }
+
+  function closeLoopIfPresent(g, clues, states, log) {
+    var degrees = new Array(g.vertexCount).fill(0);
+    var adjacency = Array.from({ length: g.vertexCount }, function () { return []; });
+    for (var id = 0; id < g.edgeCount; id++) {
+      if (states[id] !== LINE) continue;
+      var edge = g.edges[id];
+      degrees[edge.a]++;
+      degrees[edge.b]++;
+      adjacency[edge.a].push(edge.b);
+      adjacency[edge.b].push(edge.a);
+    }
+
+    var visited = new Set();
+    var closed = null;
+    for (var start = 0; start < g.vertexCount; start++) {
+      if (!degrees[start] || visited.has(start)) continue;
+      var stack = [start];
+      var component = [];
+      var isClosed = true;
+      while (stack.length) {
+        var current = stack.pop();
+        if (visited.has(current)) continue;
+        visited.add(current);
+        component.push(current);
+        if (degrees[current] !== 2) isClosed = false;
+        for (var i = 0; i < adjacency[current].length; i++) {
+          if (!visited.has(adjacency[current][i])) stack.push(adjacency[current][i]);
+        }
+      }
+      if (isClosed) {
+        if (closed) return -1;
+        closed = new Set(component);
+      }
+    }
+    if (!closed) return 0;
+
+    for (id = 0; id < g.edgeCount; id++) {
+      if (states[id] === LINE && !closed.has(g.edges[id].a)) return -1;
+    }
+    for (var cell = 0; cell < g.cellEdges.length; cell++) {
+      var clue = clues[cell];
+      if (clue === null || clue === undefined) continue;
+      var count = 0;
+      var ids = g.cellEdges[cell];
+      for (i = 0; i < ids.length; i++) if (states[ids[i]] === LINE) count++;
+      if (count !== clue) return -1;
+    }
+
+    var changed = 0;
+    for (id = 0; id < g.edgeCount; id++) {
+      if (states[id] !== UNKNOWN) continue;
+      var result = put(states, id, CROSS, log);
+      if (result < 0) return -1;
+      if (result > 0) changed = 1;
+    }
+    return changed;
+  }
+
+  function propagate(g, clues, states, log) {
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (var cell = 0; cell < g.cellEdges.length; cell++) {
+        var clue = clues[cell];
+        if (clue === null || clue === undefined) continue;
+        var ids = g.cellEdges[cell];
+        var lineCount = 0;
+        var unknown = [];
+        for (var i = 0; i < ids.length; i++) {
+          if (states[ids[i]] === LINE) lineCount++;
+          else if (states[ids[i]] === UNKNOWN) unknown.push(ids[i]);
+        }
+        if (lineCount > clue || lineCount + unknown.length < clue) return false;
+        var value = null;
+        if (lineCount === clue) value = CROSS;
+        else if (lineCount + unknown.length === clue) value = LINE;
+        if (value !== null) {
+          for (i = 0; i < unknown.length; i++) {
+            var cellResult = put(states, unknown[i], value, log);
+            if (cellResult < 0) return false;
+            if (cellResult > 0) changed = true;
+          }
+        }
+      }
+
+      for (var vertex = 0; vertex < g.vertexCount; vertex++) {
+        var incident = g.vertexEdges[vertex];
+        var degree = 0;
+        var open = [];
+        for (i = 0; i < incident.length; i++) {
+          if (states[incident[i]] === LINE) degree++;
+          else if (states[incident[i]] === UNKNOWN) open.push(incident[i]);
+        }
+        if (degree > 2 || (degree === 1 && open.length === 0)) return false;
+        var vertexValue = null;
+        if (degree === 2 || (degree === 0 && open.length === 1)) vertexValue = CROSS;
+        else if (degree === 1 && open.length === 1) vertexValue = LINE;
+        if (vertexValue !== null) {
+          for (i = 0; i < open.length; i++) {
+            var vertexResult = put(states, open[i], vertexValue, log);
+            if (vertexResult < 0) return false;
+            if (vertexResult > 0) changed = true;
+          }
+        }
+      }
+
+      var loopResult = closeLoopIfPresent(g, clues, states, log);
+      if (loopResult < 0) return false;
+      if (loopResult > 0) changed = true;
+    }
+    return true;
+  }
+
+  function selectEdge(g, clues, states) {
+    for (var vertex = 0; vertex < g.vertexCount; vertex++) {
+      var incident = g.vertexEdges[vertex];
+      var degree = 0;
+      var open = [];
+      for (var i = 0; i < incident.length; i++) {
+        if (states[incident[i]] === LINE) degree++;
+        else if (states[incident[i]] === UNKNOWN) open.push(incident[i]);
+      }
+      if (degree === 1 && open.length) return open[0];
+    }
+
+    var best = -1;
+    var bestCount = Infinity;
+    for (var cell = 0; cell < g.cellEdges.length; cell++) {
+      if (clues[cell] === null || clues[cell] === undefined) continue;
+      var ids = g.cellEdges[cell];
+      var unknown = [];
+      for (i = 0; i < ids.length; i++) if (states[ids[i]] === UNKNOWN) unknown.push(ids[i]);
+      if (unknown.length && unknown.length < bestCount) {
+        best = unknown[0];
+        bestCount = unknown.length;
+      }
+    }
+    if (best !== -1) return best;
+    for (var id = 0; id < g.edgeCount; id++) if (states[id] === UNKNOWN) return id;
+    return -1;
+  }
+
+  function countSolutions(g, clues, limit, maxNodes) {
+    if (limit === undefined) limit = 2;
+    if (maxNodes === undefined) maxNodes = 100000;
+    if (!Number.isInteger(limit) || limit < 1) throw new RangeError('Invalid solution limit');
+    if (!Number.isInteger(maxNodes) || maxNodes < 0) throw new RangeError('Invalid node budget');
+
+    var states = new Array(g.edgeCount).fill(UNKNOWN);
+    var log = [];
+    var exhausted = false;
+    var result = { count: 0, complete: true, nodes: 0, solution: null };
+
+    function search() {
+      if (result.count >= limit) return true;
+      if (result.nodes >= maxNodes) {
+        exhausted = true;
+        return true;
+      }
+      result.nodes++;
+      var marker = log.length;
+      if (!propagate(g, clues, states, log)) {
+        undo(states, log, marker);
+        return false;
+      }
+
+      var id = selectEdge(g, clues, states);
+      if (id === -1) {
+        if (isSolved(g, clues, states)) {
+          result.count++;
+          if (!result.solution) {
+            result.solution = states.map(function (value) { return value === LINE ? 1 : 0; });
+          }
+        }
+        var reachedLimit = result.count >= limit;
+        undo(states, log, marker);
+        return reachedLimit;
+      }
+
+      var values = [LINE, CROSS];
+      for (var i = 0; i < values.length; i++) {
+        var branchMarker = log.length;
+        put(states, id, values[i], log);
+        var stop = search();
+        undo(states, log, branchMarker);
+        if (stop) {
+          undo(states, log, marker);
+          return true;
+        }
+      }
+      undo(states, log, marker);
+      return false;
+    }
+
+    search();
+    result.complete = !exhausted;
+    return result;
+  }
+
+  function createRng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function shuffle(array, rng) {
+    for (var i = array.length - 1; i > 0; i--) {
+      var j = Math.floor(rng() * (i + 1));
+      var temp = array[i];
+      array[i] = array[j];
+      array[j] = temp;
+    }
+    return array;
+  }
+
+  function isSingleLoopMask(g, mask) {
+    var degrees = new Array(g.vertexCount).fill(0);
+    var adjacency = Array.from({ length: g.vertexCount }, function () { return []; });
+    var used = 0;
+    var start = -1;
+    for (var id = 0; id < g.edgeCount; id++) {
+      if (!mask[id]) continue;
+      var edge = g.edges[id];
+      degrees[edge.a]++;
+      degrees[edge.b]++;
+      adjacency[edge.a].push(edge.b);
+      adjacency[edge.b].push(edge.a);
+    }
+    for (var vertex = 0; vertex < g.vertexCount; vertex++) {
+      if (degrees[vertex] !== 0 && degrees[vertex] !== 2) return false;
+      if (degrees[vertex] === 2) {
+        used++;
+        if (start === -1) start = vertex;
+      }
+    }
+    if (start === -1) return false;
+    var visited = new Set();
+    var stack = [start];
+    while (stack.length) {
+      var current = stack.pop();
+      if (visited.has(current)) continue;
+      visited.add(current);
+      for (var i = 0; i < adjacency[current].length; i++) {
+        if (!visited.has(adjacency[current][i])) stack.push(adjacency[current][i]);
+      }
+    }
+    return visited.size === used;
+  }
+
+  function hasFourCell(g, mask) {
+    for (var cell = 0; cell < g.cellEdges.length; cell++) {
+      var ids = g.cellEdges[cell];
+      var count = 0;
+      for (var i = 0; i < ids.length; i++) if (mask[ids[i]]) count++;
+      if (count === 4) return true;
+    }
+    return false;
+  }
+
+  function randomLoop(g, rng) {
+    var mask = new Array(g.edgeCount).fill(0);
+    var size = g.size;
+    for (var c = 0; c < size; c++) {
+      mask[c] = 1;
+      mask[size * size + c] = 1;
+    }
+    for (var r = 0; r < size; r++) {
+      mask[g.horizontalCount + r * (size + 1)] = 1;
+      mask[g.horizontalCount + r * (size + 1) + size] = 1;
+    }
+
+    var accepted = 0;
+    var maxFlips = size * size * 80;
+    for (var step = 0; step < maxFlips; step++) {
+      var cell = Math.floor(rng() * g.cellEdges.length);
+      var ids = g.cellEdges[cell];
+      var selected = 0;
+      for (var i = 0; i < ids.length; i++) if (mask[ids[i]]) selected++;
+      if (selected !== 2) continue;
+      for (i = 0; i < ids.length; i++) mask[ids[i]] = mask[ids[i]] ? 0 : 1;
+      if (isSingleLoopMask(g, mask) && !hasFourCell(g, mask)) accepted++;
+      else for (i = 0; i < ids.length; i++) mask[ids[i]] = mask[ids[i]] ? 0 : 1;
+    }
+    return { mask: mask, accepted: accepted };
+  }
+
+  function deriveClues(g, mask) {
+    return g.cellEdges.map(function (ids) {
+      var count = 0;
+      for (var i = 0; i < ids.length; i++) if (mask[ids[i]]) count++;
+      return count;
+    });
+  }
+
+  function generatePuzzle(size, options) {
+    options = options || {};
+    if ([5, 7, 10].indexOf(size) === -1) throw new RangeError('Invalid grid size');
+    var maxNodes = options.maxNodes === undefined ? 50000 : options.maxNodes;
+    var maxAttempts = options.maxAttempts === undefined ? 8 : options.maxAttempts;
+    var targetClues = options.targetClues === undefined ? { 5: 14, 7: 24, 10: 40 }[size] : options.targetClues;
+    if (!Number.isInteger(maxNodes) || maxNodes < 0 || !Number.isInteger(maxAttempts) || maxAttempts < 1 ||
+        !Number.isInteger(targetClues) || targetClues < 0) throw new RangeError('Invalid generation options');
+    var seed = options.seed === undefined ? (Math.random() * 4294967296) >>> 0 : options.seed >>> 0;
+    var rng = createRng(seed);
+    var g = createGeometry(size);
+
+    for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      var made = randomLoop(g, rng);
+      if (made.accepted < size) continue;
+      var fullClues = deriveClues(g, made.mask);
+      var fullProof = countSolutions(g, fullClues, 2, maxNodes);
+      if (!fullProof.complete || fullProof.count !== 1) continue;
+
+      var clues = fullClues.slice();
+      var remaining = clues.length;
+      var order = shuffle(Array.from({ length: clues.length }, function (_, i) { return i; }), rng);
+      for (var i = 0; i < order.length && remaining > targetClues; i++) {
+        var cell = order[i];
+        var saved = clues[cell];
+        clues[cell] = null;
+        var proof = countSolutions(g, clues, 2, maxNodes);
+        if (proof.complete && proof.count === 1) remaining--;
+        else clues[cell] = saved;
+      }
+      return { size: size, clues: clues, solution: made.mask.slice(), seed: seed, attempts: attempt };
+    }
+    throw new Error('Puzzle generation exceeded unique-proof budget');
+  }
+
+  function createGameState(puzzle) {
+    var g = createGeometry(puzzle.size);
+    return {
+      version: 1,
+      size: puzzle.size,
+      clues: puzzle.clues.slice(),
+      solution: puzzle.solution.slice(),
+      edges: new Array(g.edgeCount).fill(EMPTY),
+      hints: new Array(g.edgeCount).fill(false),
+      tool: LINE,
+      hintsUsed: 0,
+      seconds: 0,
+      done: false,
+      history: []
+    };
+  }
+
+  function copySnapshot(snapshot) {
+    return {
+      edges: snapshot.edges.slice(),
+      hints: snapshot.hints.slice(),
+      hintsUsed: snapshot.hintsUsed
+    };
+  }
+
+  function snapshotState(state) {
+    return copySnapshot(state);
+  }
+
+  function snapshotsEqual(a, b) {
+    if (a.hintsUsed !== b.hintsUsed) return false;
+    for (var i = 0; i < a.edges.length; i++) {
+      if (a.edges[i] !== b.edges[i] || a.hints[i] !== b.hints[i]) return false;
+    }
+    return true;
+  }
+
+  function commitSnapshot(state, before) {
+    var after = snapshotState(state);
+    if (snapshotsEqual(before, after)) return false;
+    state.history.push({ before: copySnapshot(before), after: after });
+    if (state.history.length > 50) state.history.shift();
+    return true;
+  }
+
+  function undoState(state) {
+    if (!state.history.length) return false;
+    var entry = state.history.pop();
+    state.edges = entry.before.edges.slice();
+    state.hints = entry.before.hints.slice();
+    state.hintsUsed = entry.before.hintsUsed;
+    return true;
+  }
+
+  function paintEdge(state, edgeId, value) {
+    if (!Number.isInteger(edgeId) || edgeId < 0 || edgeId >= state.edges.length) {
+      throw new RangeError('Invalid edge');
+    }
+    if ([EMPTY, LINE, CROSS].indexOf(value) === -1) throw new RangeError('Invalid edge value');
+    state.edges[edgeId] = value;
+  }
+
+  function toggleEdge(state, edgeId) {
+    var value = state.edges[edgeId] === state.tool ? EMPTY : state.tool;
+    paintEdge(state, edgeId, value);
+  }
+
+  function applyHint(state) {
+    for (var i = 0; i < state.edges.length; i++) {
+      var actual = state.edges[i] === LINE ? 1 : 0;
+      if (actual === state.solution[i]) continue;
+      state.edges[i] = state.solution[i] ? LINE : CROSS;
+      state.hints[i] = true;
+      state.hintsUsed++;
+      return i;
+    }
+    return null;
+  }
+
+  function elapsedSeconds(baseSeconds, startedAtMs, nowMs) {
+    var base = Number.isFinite(baseSeconds) ? Math.max(0, Math.floor(baseSeconds)) : 0;
+    if (!Number.isFinite(startedAtMs) || !Number.isFinite(nowMs)) return base;
+    return base + Math.max(0, Math.floor((nowMs - startedAtMs) / 1000));
+  }
+
+  function serializeState(state) {
+    return {
+      version: 1,
+      size: state.size,
+      clues: state.clues.slice(),
+      solution: state.solution.slice(),
+      edges: state.edges.slice(),
+      hints: state.hints.slice(),
+      tool: state.tool,
+      hintsUsed: state.hintsUsed,
+      seconds: state.seconds,
+      done: state.done,
+      history: state.history.slice(-20).map(function (entry) {
+        return { before: copySnapshot(entry.before), after: copySnapshot(entry.after) };
+      })
+    };
+  }
+
+  function validSnapshotData(snapshot, g) {
+    return snapshot && Array.isArray(snapshot.edges) && snapshot.edges.length === g.edgeCount &&
+      snapshot.edges.every(function (value) { return value === EMPTY || value === LINE || value === CROSS; }) &&
+      Array.isArray(snapshot.hints) && snapshot.hints.length === g.edgeCount &&
+      snapshot.hints.every(function (value) { return typeof value === 'boolean'; }) &&
+      Number.isInteger(snapshot.hintsUsed) && snapshot.hintsUsed >= 0;
+  }
+
+  function deserializeState(data) {
+    try {
+      if (!data || data.version !== 1 || [5, 7, 10].indexOf(data.size) === -1) return null;
+      var g = createGeometry(data.size);
+      if (!Array.isArray(data.clues) || data.clues.length !== g.cellEdges.length ||
+          !data.clues.every(function (value) {
+            return value === null || (Number.isInteger(value) && value >= 0 && value <= 3);
+          })) return null;
+      if (!Array.isArray(data.solution) || data.solution.length !== g.edgeCount ||
+          !data.solution.every(function (value) { return value === 0 || value === 1; })) return null;
+      if (!validSnapshotData(data, g)) return null;
+      if ((data.tool !== LINE && data.tool !== CROSS) ||
+          !Number.isInteger(data.hintsUsed) || data.hintsUsed < 0 ||
+          !Number.isFinite(data.seconds) || data.seconds < 0 || typeof data.done !== 'boolean' ||
+          !Array.isArray(data.history) || data.history.length > 50) return null;
+      for (var i = 0; i < data.history.length; i++) {
+        var entry = data.history[i];
+        if (!entry || !validSnapshotData(entry.before, g) || !validSnapshotData(entry.after, g)) return null;
+      }
+      var solutionEdges = data.solution.map(function (value) { return value ? LINE : CROSS; });
+      if (!isSolved(g, data.clues, solutionEdges)) return null;
+      if (data.done !== isSolved(g, data.clues, data.edges)) return null;
+      return {
+        version: 1,
+        size: data.size,
+        clues: data.clues.slice(),
+        solution: data.solution.slice(),
+        edges: data.edges.slice(),
+        hints: data.hints.slice(),
+        tool: data.tool,
+        hintsUsed: data.hintsUsed,
+        seconds: data.seconds,
+        done: data.done,
+        history: data.history.map(function (item) {
+          return { before: copySnapshot(item.before), after: copySnapshot(item.after) };
+        })
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  var FALLBACK_PUZZLES = {"5":{"size":5,"clues":[null,3,null,0,null,2,null,null,2,1,2,null,1,null,2,1,1,2,null,null,0,null,0,2,null],"solution":[0,1,0,0,0,1,0,1,0,0,0,0,0,1,1,1,1,1,0,0,0,0,0,1,0,0,0,0,0,1,0,1,1,0,0,0,1,0,0,1,0,0,1,0,0,0,0,1,0,0,0,1,0,1,0,0,0,0,1,1]},"7":{"size":7,"clues":[null,null,0,null,1,3,null,1,1,null,1,2,null,2,null,null,1,null,null,null,2,null,null,0,0,0,null,1,2,null,null,1,0,null,null,1,1,null,2,null,null,null,null,null,0,0,1,2,null],"solution":[0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,1,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,0,0,0,0,1,0,0,1,0,0,0,0,0,0,1,1]},"10":{"size":10,"clues":[null,null,null,null,0,null,null,null,null,0,null,null,0,null,null,null,2,1,null,0,0,null,null,2,1,1,null,null,null,null,null,2,2,null,null,0,null,0,2,null,null,1,null,0,0,null,0,null,null,null,null,1,null,null,0,null,null,0,null,2,null,null,1,null,null,null,null,null,null,0,0,null,1,null,null,1,2,null,null,null,0,1,null,null,2,null,1,null,null,0,null,0,2,null,1,null,0,0,null,0],"solution":[0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,1,0,0,0,0,0,1,0,1,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,1,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0]}};
+
+  function nextEdge(g, edgeId, arrowKey) {
+    var directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    var direction = directions[arrowKey];
+    if (!direction || !g.edges[edgeId]) return edgeId;
+    var origin = g.edges[edgeId].midpoint;
+    var best = edgeId;
+    var bestScore = Infinity;
+    for (var id = 0; id < g.edgeCount; id++) {
+      if (id === edgeId) continue;
+      var point = g.edges[id].midpoint;
+      var dx = point.x - origin.x;
+      var dy = point.y - origin.y;
+      var primary = direction[0] ? dx * direction[0] : dy * direction[1];
+      if (primary <= 0) continue;
+      var perpendicular = direction[0] ? Math.abs(dy) : Math.abs(dx);
+      var score = primary + 2 * perpendicular;
+      if (score < bestScore - 1e-9 || (Math.abs(score - bestScore) <= 1e-9 && id < best)) {
+        best = id;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
+
+  function edgeLabel(g, edgeId, state) {
+    var edge = g.edges[edgeId];
+    var orientation = edge.orientation === 'h' ? 'Horizontale' : 'Vertikale';
+    var names = {};
+    names[EMPTY] = 'leer';
+    names[LINE] = 'Linie';
+    names[CROSS] = 'Kreuz';
+    return orientation + ' Kante Reihe ' + (edge.row + 1) + ', Spalte ' + (edge.col + 1) + ': ' + (names[state] || 'leer');
+  }
+
+  var THEMES = {
+    hell: { label: 'Hell', dark: false, colors: {
+      bg:'#eef1f6',panel:'#ffffff',text:'#1b2333',muted:'#444c59',grid:'#7f8797',dot:'#2c3648',line:'#1840b2',cross:'#444c59',accent:'#1d4ed8',onAccent:'#ffffff',accentSoft:'#a9bbf0',error:'#b3261e',errorSoft:'#f0d4d2',hint:'#09572f',focus:'#1d4ed8',border:'#7f8797'
+    }},
+    violett: { label: 'Violett', dark: false, colors: {
+      bg:'#f5f2ff',panel:'#ffffff',text:'#241a3d',muted:'#4f456e',grid:'#9286b8',dot:'#4a3a78',line:'#5e22bb',cross:'#4f456e',accent:'#6d28d9',onAccent:'#ffffff',accentSoft:'#cab1f1',error:'#b3261e',errorSoft:'#f0d4d2',hint:'#09572f',focus:'#6d28d9',border:'#9286b8'
+    }},
+    ozean: { label: 'Ozean', dark: false, colors: {
+      bg:'#eaf7fb',panel:'#ffffff',text:'#0d2b38',muted:'#374e59',grid:'#66909f',dot:'#16566c',line:'#095266',cross:'#374e59',accent:'#0c6a83',onAccent:'#ffffff',accentSoft:'#9cc2cd',error:'#b3261e',errorSoft:'#f0d4d2',hint:'#09572f',focus:'#0c6a83',border:'#66909f'
+    }},
+    wald: { label: 'Wald', dark: false, colors: {
+      bg:'#edf7ee',panel:'#ffffff',text:'#12291a',muted:'#3a5040',grid:'#679170',dot:'#1f5c31',line:'#0e5729',cross:'#3a5040',accent:'#127236',onAccent:'#ffffff',accentSoft:'#9ec5ad',error:'#b3261e',errorSoft:'#f0d4d2',hint:'#095263',focus:'#127236',border:'#679170'
+    }},
+    dunkel: { label: 'Dunkel', dark: true, colors: {
+      bg:'#0d1220',panel:'#151c2c',text:'#e7ecf7',muted:'#b2bac8',grid:'#5f6f88',dot:'#7c8db0',line:'#8abcff',cross:'#b2bac8',accent:'#2f6feb',onAccent:'#ffffff',accentSoft:'#324a71',error:'#ff6b6b',errorSoft:'#412b38',hint:'#4ade80',focus:'#6ea8ff',border:'#5f6f88'
+    }},
+    abendrot: { label: 'Abendrot', dark: true, colors: {
+      bg:'#180b10',panel:'#201015',text:'#f6e8e8',muted:'#d0b8bd',grid:'#8a5f68',dot:'#b98a95',line:'#ff8fab',cross:'#d0b8bd',accent:'#be185d',onAccent:'#ffffff',accentSoft:'#5c2838',error:'#ff8080',errorSoft:'#50332b',hint:'#6ee7a0',focus:'#ff8fab',border:'#8a5f68'
+    }},
+    mitternacht: { label: 'Mitternacht', dark: true, colors: {
+      bg:'#0b1024',panel:'#151b38',text:'#e9edff',muted:'#b1b8d7',grid:'#64719e',dot:'#98a4d6',line:'#7dd3fc',cross:'#b1b8d7',accent:'#5a54e8',onAccent:'#ffffff',accentSoft:'#304b6c',error:'#ff8080',errorSoft:'#4a3248',hint:'#4ade80',focus:'#7dd3fc',border:'#64719e'
+    }}
+  };
+
+  globalThis.SlitherlinkCore = {
+    UNKNOWN: UNKNOWN,
+    EMPTY: EMPTY,
+    LINE: LINE,
+    CROSS: CROSS,
+    createGeometry: createGeometry,
+    getConflicts: getConflicts,
+    isSolved: isSolved,
+    nextEdge: nextEdge,
+    edgeLabel: edgeLabel,
+    countSolutions: countSolutions,
+    createRng: createRng,
+    generatePuzzle: generatePuzzle,
+    createGameState: createGameState,
+    snapshotState: snapshotState,
+    commitSnapshot: commitSnapshot,
+    undo: undoState,
+    paintEdge: paintEdge,
+    toggleEdge: toggleEdge,
+    applyHint: applyHint,
+    elapsedSeconds: elapsedSeconds,
+    serializeState: serializeState,
+    deserializeState: deserializeState,
+    THEMES: THEMES,
+    FALLBACK_PUZZLES: FALLBACK_PUZZLES
+  };
+})();
+</script>
+<script id="worker" type="text/plain">
+(function () {
+  'use strict';
+  self.onmessage = function (event) {
+    var data = event.data || {};
+    var requestId = data.requestId;
+    try {
+      var puzzle = globalThis.SlitherlinkCore.generatePuzzle(data.size, { seed: data.seed });
+      self.postMessage({ requestId: requestId, ok: true, puzzle: puzzle });
+    } catch (error) {
+      self.postMessage({ requestId: requestId, ok: false, error: String(error && error.message || error) });
+    }
+  };
+})();
+</script>
+<script id="ui">
+(function () {
+  'use strict';
+  var C = globalThis.SlitherlinkCore;
+  var root = document.documentElement;
+  var themeSelect = document.getElementById('theme');
+
+  Object.keys(C.THEMES).forEach(function (key) {
+    var option = document.createElement('option');
+    option.value = key;
+    option.textContent = C.THEMES[key].label;
+    themeSelect.appendChild(option);
+  });
+
+  function applyTheme(key) {
+    var selected = C.THEMES[key] ? key : 'hell';
+    var theme = C.THEMES[selected];
+    Object.keys(theme.colors).forEach(function (name) {
+      var cssName = name.replace(/[A-Z]/g, function (letter) { return '-' + letter.toLowerCase(); });
+      root.style.setProperty('--' + cssName, theme.colors[name]);
+    });
+    root.setAttribute('data-theme', selected);
+    root.style.colorScheme = theme.dark ? 'dark' : 'light';
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', theme.colors.bg);
+    themeSelect.value = selected;
+  }
+
+  var saved = null;
+  try { saved = localStorage.getItem('slitherlink.theme'); } catch (e) {}
+  if (!saved || !C.THEMES[saved]) {
+    saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dunkel' : 'hell';
+  }
+  applyTheme(saved);
+
+  themeSelect.addEventListener('change', function () {
+    root.classList.add('theme-switching');
+    applyTheme(themeSelect.value);
+    try { localStorage.setItem('slitherlink.theme', themeSelect.value); } catch (e) {}
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { root.classList.remove('theme-switching'); });
+    });
+  });
+
+  var board = document.getElementById('board');
+  var svg = document.getElementById('board-svg');
+  var edgeLayer = document.getElementById('edge-layer');
+  var live = document.getElementById('live');
+  var state = C.createGameState(C.FALLBACK_PUZZLES[7]);
+  var g = C.createGeometry(state.size);
+  var edgeButtons = [];
+  var focusedEdge = 0;
+  var gesture = null;
+  var PAD = 0.3;
+  var SPAN = g.size + 2 * PAD;
+  var gridLayer, markLayer, dotLayer, clueLayer;
+  var sizeNames = { 5: 'Leicht', 7: 'Mittel', 10: 'Schwer' };
+  var STORAGE_KEY = 'slitherlink.game.v1';
+  var timerBase = 0;
+  var timerStartedAt = 0;
+  var timerId = null;
+  var worker = null;
+  var workerUrl = null;
+  var requestSequence = 0;
+  var overlayOpen = false;
+  var lastFocused = null;
+  var coreSource = document.getElementById('core').textContent;
+  var workerSource = document.getElementById('worker').textContent;
+
+  function svgNode(tag, attrs, parent, text) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]); });
+    if (text !== undefined) node.textContent = text;
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  function edgeCoordinates(edge) {
+    if (edge.orientation === 'h') return { x1: edge.col, y1: edge.row, x2: edge.col + 1, y2: edge.row };
+    return { x1: edge.col, y1: edge.row, x2: edge.col, y2: edge.row + 1 };
+  }
+
+  function buildBoard() {
+    SPAN = g.size + 2 * PAD;
+    svg.setAttribute('viewBox', (-PAD) + ' ' + (-PAD) + ' ' + SPAN + ' ' + SPAN);
+    svg.replaceChildren();
+    edgeLayer.replaceChildren();
+    edgeButtons = [];
+    gridLayer = svgNode('g', {}, svg);
+    markLayer = svgNode('g', {}, svg);
+    dotLayer = svgNode('g', {}, svg);
+    clueLayer = svgNode('g', {}, svg);
+
+    for (var id = 0; id < g.edgeCount; id++) {
+      var coordinates = edgeCoordinates(g.edges[id]);
+      svgNode('line', Object.assign({ class: 'grid-line' }, coordinates), gridLayer);
+    }
+    for (var vertex = 0; vertex < g.vertexCount; vertex++) {
+      svgNode('circle', {
+        class: 'dot', cx: vertex % (g.size + 1), cy: Math.floor(vertex / (g.size + 1)), r: 0.055
+      }, dotLayer);
+    }
+    for (id = 0; id < g.edgeCount; id++) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'edge-hit';
+      button.dataset.edge = String(id);
+      button.style.left = ((g.edges[id].midpoint.x + PAD) / SPAN * 100) + '%';
+      button.style.top = ((g.edges[id].midpoint.y + PAD) / SPAN * 100) + '%';
+      edgeLayer.appendChild(button);
+      edgeButtons.push(button);
+    }
+    positionEdgeButtons();
+    renderBoard();
+  }
+
+  function targetMetrics() {
+    var width = edgeLayer.getBoundingClientRect().width;
+    if (!width) return null;
+    var cell = width / SPAN;
+    var minimum = Math.max(24, 2 * (25 - PAD * cell));
+    return {
+      cell: cell,
+      hit: Math.min(44, Math.max(cell * 0.9, minimum)),
+      along: Math.max(24, cell * 0.96, minimum)
+    };
+  }
+
+  function positionEdgeButtons() {
+    var metrics = targetMetrics();
+    if (!metrics) return;
+    var hit = metrics.hit;
+    var along = metrics.along;
+    edgeButtons.forEach(function (button, id) {
+      if (g.edges[id].orientation === 'h') {
+        button.style.width = along + 'px';
+        button.style.height = hit + 'px';
+      } else {
+        button.style.width = hit + 'px';
+        button.style.height = along + 'px';
+      }
+    });
+  }
+
+  function cellName(cell) {
+    return 'Reihe ' + (Math.floor(cell / g.size) + 1) + ', Spalte ' + (cell % g.size + 1);
+  }
+
+  function vertexName(vertex) {
+    return 'Reihe ' + (Math.floor(vertex / (g.size + 1)) + 1) + ', Spalte ' + (vertex % (g.size + 1) + 1);
+  }
+
+  function updateClueSummary(conflicts) {
+    var clues = [];
+    for (var cell = 0; cell < state.clues.length; cell++) {
+      if (state.clues[cell] !== null) clues.push(cellName(cell) + ': ' + state.clues[cell]);
+    }
+    var text = 'Zahlen: ' + clues.join('; ') + '.';
+    if (conflicts.cells.length) text += ' Konflikt bei Zahl ' + conflicts.cells.map(cellName).join('; ') + '.';
+    if (conflicts.vertices.length) text += ' Konflikt an Punkt ' + conflicts.vertices.map(vertexName).join('; ') + '.';
+    if (!conflicts.cells.length && !conflicts.vertices.length) text += ' Momentan keine Konflikte.';
+    document.getElementById('clue-summary').textContent = text;
+  }
+
+  function conflictText() {
+    var conflicts = C.getConflicts(g, state.clues, state.edges);
+    var parts = [];
+    if (conflicts.cells.length) parts.push('Konflikt bei Zahl ' + cellName(conflicts.cells[0]));
+    if (conflicts.vertices.length) parts.push('Konflikt an Punkt ' + vertexName(conflicts.vertices[0]));
+    return parts.length ? ' ' + parts.join('. ') + '.' : '';
+  }
+
+  function renderBoard() {
+    markLayer.replaceChildren();
+    clueLayer.replaceChildren();
+    var conflicts = C.getConflicts(g, state.clues, state.edges);
+
+    conflicts.cells.forEach(function (cell) {
+      var row = Math.floor(cell / g.size);
+      var col = cell % g.size;
+      svgNode('rect', { class: 'conflict-cell', x: col + 0.08, y: row + 0.08, width: 0.84, height: 0.84, rx: 0.08 }, markLayer);
+    });
+
+    for (var id = 0; id < g.edgeCount; id++) {
+      var edge = g.edges[id];
+      var value = state.edges[id];
+      var hinted = state.hints[id];
+      if (value === C.LINE) {
+        svgNode('line', Object.assign({ class: 'solution-line' + (hinted ? ' hint' : '') }, edgeCoordinates(edge)), markLayer);
+        if (hinted) svgNode('circle', { class: 'hint-ring', cx: edge.midpoint.x, cy: edge.midpoint.y, r: 0.13 }, markLayer);
+      } else if (value === C.CROSS) {
+        var x = edge.midpoint.x;
+        var y = edge.midpoint.y;
+        var className = 'cross-line' + (hinted ? ' hint' : '');
+        svgNode('line', { class: className, x1: x - 0.12, y1: y - 0.12, x2: x + 0.12, y2: y + 0.12 }, markLayer);
+        svgNode('line', { class: className, x1: x - 0.12, y1: y + 0.12, x2: x + 0.12, y2: y - 0.12 }, markLayer);
+        if (hinted) svgNode('circle', { class: 'hint-ring', cx: x, cy: y, r: 0.17 }, markLayer);
+      }
+      var button = edgeButtons[id];
+      button.dataset.state = String(value);
+      button.setAttribute('aria-label', C.edgeLabel(g, id, value));
+      button.tabIndex = id === focusedEdge ? 0 : -1;
+    }
+
+    conflicts.vertices.forEach(function (vertex) {
+      var x = vertex % (g.size + 1);
+      var y = Math.floor(vertex / (g.size + 1));
+      svgNode('circle', { class: 'conflict-ring', cx: x, cy: y, r: 0.16 }, markLayer);
+      svgNode('text', { class: 'conflict-mark', x: x + 0.13, y: y - 0.12, 'font-size': 0.2 }, clueLayer, '!');
+    });
+
+    for (var cell = 0; cell < g.cellEdges.length; cell++) {
+      var clue = state.clues[cell];
+      if (clue === null) continue;
+      var row = Math.floor(cell / g.size);
+      var col = cell % g.size;
+      var conflict = conflicts.cells.indexOf(cell) !== -1;
+      svgNode('text', {
+        x: col + 0.5, y: row + 0.5, 'text-anchor': 'middle', 'dominant-baseline': 'central',
+        'font-size': 0.42, 'font-weight': 700, fill: conflict ? 'var(--error)' : 'var(--text)'
+      }, clueLayer, String(clue));
+      if (conflict) svgNode('text', { class: 'conflict-mark', x: col + 0.78, y: row + 0.22, 'font-size': 0.2 }, clueLayer, '!');
+    }
+    updateClueSummary(conflicts);
+  }
+
+  function formatTime(seconds) {
+    var hours = Math.floor(seconds / 3600);
+    var minutes = Math.floor((seconds % 3600) / 60);
+    var secs = seconds % 60;
+    var mm = (hours > 0 && minutes < 10 ? '0' : '') + minutes;
+    var ss = (secs < 10 ? '0' : '') + secs;
+    return hours > 0 ? hours + ':' + mm + ':' + ss : mm + ':' + ss;
+  }
+
+  function updateTimer() {
+    document.getElementById('timer').textContent = formatTime(state ? state.seconds : 0);
+  }
+
+  function render() {
+    updateTimer();
+    document.getElementById('hints-used').textContent = String(state.hintsUsed);
+    document.getElementById('subtitle').textContent = state.size + '×' + state.size + ' · ' + sizeNames[state.size];
+    document.getElementById('tool-line').setAttribute('aria-pressed', String(state.tool === C.LINE));
+    document.getElementById('tool-cross').setAttribute('aria-pressed', String(state.tool === C.CROSS));
+    document.getElementById('undo').disabled = state.history.length === 0 || state.done;
+    document.getElementById('hint').disabled = state.done;
+    renderBoard();
+  }
+
+  function save() {
+    if (!state) return;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(C.serializeState(state))); } catch (e) {}
+  }
+
+  function announce(message, withConflicts) {
+    var suffix = withConflicts ? conflictText() : '';
+    live.textContent = '';
+    setTimeout(function () { live.textContent = message + suffix; }, 20);
+  }
+
+  function setTool(tool) {
+    state.tool = tool;
+    render();
+    save();
+    announce('Werkzeug: ' + (tool === C.LINE ? 'Linie' : 'Kreuz'));
+  }
+
+  function afterMutation() {
+    render();
+    save();
+    checkWin();
+  }
+
+  function activateEdge(id, moveFocus) {
+    if (state.done) return;
+    var before = C.snapshotState(state);
+    C.toggleEdge(state, id);
+    C.commitSnapshot(state, before);
+    focusedEdge = id;
+    afterMutation();
+    announce(C.edgeLabel(g, id, state.edges[id]), true);
+    if (moveFocus && !state.done) edgeButtons[id].focus();
+  }
+
+  function undoLast() {
+    if (state.done || !C.undo(state)) return;
+    afterMutation();
+    announce('Letzte Änderung rückgängig', true);
+  }
+
+  function giveHint() {
+    if (state.done) return;
+    var before = C.snapshotState(state);
+    var id = C.applyHint(state);
+    if (id === null) {
+      announce('Kein Tipp nötig');
+      return;
+    }
+    C.commitSnapshot(state, before);
+    afterMutation();
+    announce('Tipp: ' + C.edgeLabel(g, id, state.edges[id]), true);
+  }
+
+  function timerElapsed() {
+    return C.elapsedSeconds(timerBase, timerStartedAt, Date.now());
+  }
+
+  function startTimer() {
+    stopTimer();
+    if (!state || state.done) return;
+    timerBase = state.seconds;
+    timerStartedAt = Date.now();
+    timerId = setInterval(tickTimer, 250);
+    updateTimer();
+  }
+
+  function syncTimer() {
+    if (timerId === null || !state) return;
+    state.seconds = timerElapsed();
+    updateTimer();
+  }
+
+  function stopTimer() {
+    if (timerId !== null) {
+      clearInterval(timerId);
+      timerId = null;
+    }
+  }
+
+  function tickTimer() {
+    if (!state || state.done) {
+      stopTimer();
+      return;
+    }
+    var now = timerElapsed();
+    if (now === state.seconds) return;
+    var previous = state.seconds;
+    state.seconds = now;
+    updateTimer();
+    if (Math.floor(now / 5) !== Math.floor(previous / 5)) save();
+  }
+
+  function checkWin() {
+    if (!state || state.done || !C.isSolved(g, state.clues, state.edges)) return;
+    syncTimer();
+    stopTimer();
+    state.done = true;
+    save();
+    render();
+    showWinOverlay();
+  }
+
+  function edgeFromPoint(clientX, clientY) {
+    var hit = document.elementFromPoint(clientX, clientY);
+    if (!hit || !board.contains(hit)) return null;
+    var rect = edgeLayer.getBoundingClientRect();
+    if (!rect.width) return null;
+    var x = (clientX - rect.left) / rect.width * SPAN - PAD;
+    var y = (clientY - rect.top) / rect.height * SPAN - PAD;
+    var metrics = targetMetrics();
+    if (!metrics) return null;
+    var threshold = metrics.hit / 2 / rect.width * SPAN;
+    var best = null;
+    var bestDistance = Infinity;
+    for (var id = 0; id < g.edgeCount; id++) {
+      var point = g.edges[id].midpoint;
+      var distance = (point.x - x) * (point.x - x) + (point.y - y) * (point.y - y);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = id;
+      }
+    }
+    return bestDistance <= threshold * threshold ? best : null;
+  }
+
+  function paintGesture(id) {
+    if (gesture.visited.has(id)) return;
+    gesture.visited.add(id);
+    C.paintEdge(state, id, gesture.value);
+    render();
+  }
+
+  function restoreGesture() {
+    state.edges = gesture.before.edges.slice();
+    state.hints = gesture.before.hints.slice();
+    state.hintsUsed = gesture.before.hintsUsed;
+  }
+
+  board.addEventListener('pointerdown', function (event) {
+    if (state.done || gesture || (event.button !== undefined && event.button !== 0)) return;
+    var id = edgeFromPoint(event.clientX, event.clientY);
+    if (id === null) return;
+    event.preventDefault();
+    focusedEdge = id;
+    board.setPointerCapture(event.pointerId);
+    gesture = {
+      pointerId: event.pointerId,
+      before: C.snapshotState(state),
+      value: state.edges[id] === state.tool ? C.EMPTY : state.tool,
+      visited: new Set()
+    };
+    paintGesture(id);
+  });
+
+  board.addEventListener('pointermove', function (event) {
+    if (!gesture || event.pointerId !== gesture.pointerId) return;
+    event.preventDefault();
+    var id = edgeFromPoint(event.clientX, event.clientY);
+    if (id !== null) paintGesture(id);
+  });
+
+  function finishGesture(event, cancelled) {
+    if (!gesture || event.pointerId !== gesture.pointerId) return;
+    event.preventDefault();
+    var changed = false;
+    if (cancelled) restoreGesture();
+    else changed = C.commitSnapshot(state, gesture.before);
+    gesture = null;
+    if (cancelled) render();
+    else {
+      afterMutation();
+      if (changed) announce('Zug abgeschlossen', true);
+    }
+  }
+
+  board.addEventListener('pointerup', function (event) { finishGesture(event, false); });
+  board.addEventListener('pointercancel', function (event) { finishGesture(event, true); });
+
+  edgeLayer.addEventListener('click', function (event) {
+    var button = event.target.closest('.edge-hit');
+    if (!button || event.detail !== 0) return;
+    activateEdge(Number(button.dataset.edge), true);
+  });
+
+  document.getElementById('tool-line').addEventListener('click', function () { setTool(C.LINE); });
+  document.getElementById('tool-cross').addEventListener('click', function () { setTool(C.CROSS); });
+  document.getElementById('undo').addEventListener('click', undoLast);
+  document.getElementById('hint').addEventListener('click', giveHint);
+
+  document.addEventListener('keydown', function (event) {
+    if (!document.getElementById('overlay').hidden) return;
+    if ((event.ctrlKey || event.metaKey) && (event.key === 'z' || event.key === 'Z')) {
+      event.preventDefault();
+      undoLast();
+      return;
+    }
+    var tag = event.target.tagName || '';
+    if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (event.key === 'l' || event.key === 'L') { setTool(C.LINE); return; }
+    if (event.key === 'x' || event.key === 'X') { setTool(C.CROSS); return; }
+    if (event.key === 'h' || event.key === 'H') { giveHint(); return; }
+    if (!event.target.classList.contains('edge-hit')) return;
+    var id = Number(event.target.dataset.edge);
+    if (event.key.indexOf('Arrow') === 0) {
+      event.preventDefault();
+      focusedEdge = C.nextEdge(g, id, event.key);
+      renderBoard();
+      edgeButtons[focusedEdge].focus();
+    } else if (event.key === 'Backspace' || event.key === 'Delete') {
+      if (state.done) return;
+      event.preventDefault();
+      var before = C.snapshotState(state);
+      C.paintEdge(state, id, C.EMPTY);
+      C.commitSnapshot(state, before);
+      afterMutation();
+      announce(C.edgeLabel(g, id, C.EMPTY), true);
+    }
+  });
+
+  function overlayFocusables() {
+    var overlay = document.getElementById('overlay');
+    return Array.prototype.filter.call(
+      overlay.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])'),
+      function (element) { return !element.disabled && element.getClientRects().length > 0; }
+    );
+  }
+
+  function showOverlay(title, text, buttons, loading, bodyEl) {
+    var overlay = document.getElementById('overlay');
+    var actions = document.getElementById('ov-actions');
+    var body = document.getElementById('ov-body');
+    document.getElementById('ov-title').textContent = title;
+    var textEl = document.getElementById('ov-text');
+    textEl.textContent = text || '';
+    textEl.hidden = !text;
+    body.replaceChildren();
+    if (bodyEl) body.appendChild(bodyEl);
+    actions.replaceChildren();
+    (buttons || []).forEach(function (config) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn' + (config.primary ? ' primary' : '');
+      button.textContent = config.label;
+      button.addEventListener('click', config.onClick);
+      actions.appendChild(button);
+    });
+    if (loading) {
+      var spinner = document.createElement('div');
+      spinner.className = 'spinner';
+      spinner.setAttribute('aria-hidden', 'true');
+      actions.appendChild(spinner);
+    }
+    if (!overlayOpen) lastFocused = document.activeElement;
+    overlayOpen = true;
+    document.getElementById('app').setAttribute('inert', '');
+    overlay.setAttribute('aria-busy', loading ? 'true' : 'false');
+    overlay.hidden = false;
+    requestAnimationFrame(function () {
+      if (!overlayOpen) return;
+      var focusable = overlayFocusables();
+      if (focusable.length) focusable[0].focus();
+      else overlay.focus();
+    });
+  }
+
+  function hideOverlay() {
+    var overlay = document.getElementById('overlay');
+    if (overlay.hidden) return;
+    overlay.hidden = true;
+    overlayOpen = false;
+    overlay.removeAttribute('aria-busy');
+    document.getElementById('app').removeAttribute('inert');
+    document.getElementById('size').value = String(state.size);
+    var target = lastFocused;
+    lastFocused = null;
+    if (target && document.contains(target) && typeof target.focus === 'function') target.focus();
+    else if (edgeButtons[focusedEdge]) edgeButtons[focusedEdge].focus();
+  }
+
+  function showWinOverlay() {
+    showOverlay(
+      'Gelöst!',
+      'Zeit: ' + formatTime(state.seconds) + ' · ' + state.size + '×' + state.size + ' · Tipps: ' + state.hintsUsed,
+      [
+        { label: 'Neues Spiel', primary: true, onClick: function () { startNewGame(state.size); } },
+        { label: 'Schließen', onClick: hideOverlay }
+      ]
+    );
+  }
+
+  function showRules() {
+    var body = document.createElement('div');
+    body.innerHTML = '<p>Verbinde die Punkte zu einer einzigen geschlossenen Schleife ohne Verzweigungen.</p>' +
+      '<ul><li>Eine Zahl gibt an, wie viele ihrer vier Kanten zur Schleife gehören.</li>' +
+      '<li>Mit <strong>Linie</strong> markierst du Schleifenkanten, mit <strong>Kreuz</strong> nicht verwendete Kanten.</li>' +
+      '<li>Tippe eine Kante an oder ziehe über mehrere Kanten. Erneutes Tippen mit demselben Werkzeug löscht die Markierung.</li></ul>' +
+      '<p>Das Spiel ist gelöst, wenn alle Zahlen stimmen und alle Linien genau eine geschlossene Schleife bilden. Kreuze sind dabei optional.</p>' +
+      '<p><strong>Auf Android installieren:</strong> Öffne das Browsermenü und wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“. Nach dem ersten Online-Besuch kannst du offline weiter spielen.</p>';
+    showOverlay('Slitherlink-Regeln', '', [{ label: 'Schließen', primary: true, onClick: hideOverlay }], false, body);
+  }
+
+  function hasProgress() {
+    return state.history.length > 0 || state.hintsUsed > 0 || state.edges.some(function (value) { return value !== C.EMPTY; });
+  }
+
+  function requestNewGame(size) {
+    if ([5, 7, 10].indexOf(size) === -1) return;
+    if (!state || state.done || !hasProgress()) {
+      startNewGame(size);
+      return;
+    }
+    showOverlay('Neues Spiel starten?', 'Der aktuelle Spielstand geht verloren.', [
+      { label: 'Neues Spiel starten', primary: true, onClick: function () { startNewGame(size); } },
+      { label: 'Abbrechen', onClick: hideOverlay }
+    ]);
+  }
+
+  function stopWorker() {
+    if (worker) worker.terminate();
+    worker = null;
+    if (workerUrl) URL.revokeObjectURL(workerUrl);
+    workerUrl = null;
+  }
+
+  function validPuzzle(puzzle, size) {
+    try {
+      if (!puzzle || puzzle.size !== size || !Array.isArray(puzzle.clues) || !Array.isArray(puzzle.solution)) return false;
+      var geometry = C.createGeometry(size);
+      if (puzzle.clues.length !== geometry.cellEdges.length || puzzle.solution.length !== geometry.edgeCount) return false;
+      if (!puzzle.clues.every(function (value) { return value === null || (Number.isInteger(value) && value >= 0 && value <= 3); })) return false;
+      if (!puzzle.solution.every(function (value) { return value === 0 || value === 1; })) return false;
+      var edges = puzzle.solution.map(function (value) { return value ? C.LINE : C.CROSS; });
+      return C.isSolved(geometry, puzzle.clues, edges);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function startGame(puzzle) {
+    stopWorker();
+    stopTimer();
+    state = C.createGameState(puzzle);
+    g = C.createGeometry(state.size);
+    focusedEdge = 0;
+    gesture = null;
+    document.getElementById('size').value = String(state.size);
+    buildBoard();
+    hideOverlay();
+    render();
+    save();
+    startTimer();
+    announce('Neues Spiel: ' + state.size + '×' + state.size);
+  }
+
+  function useFallback(size, requestId) {
+    if (requestId !== requestSequence) return;
+    startGame(C.FALLBACK_PUZZLES[size]);
+  }
+
+  function startNewGame(size) {
+    if ([5, 7, 10].indexOf(size) === -1) size = 7;
+    var requestId = ++requestSequence;
+    syncTimer();
+    stopTimer();
+    stopWorker();
+    showOverlay('Neues Spiel', 'Das Rätsel wird erstellt …', [], true);
+    var seed = (Math.random() * 4294967296) >>> 0;
+    try {
+      var blob = new Blob([coreSource + '\n' + workerSource], { type: 'text/javascript' });
+      workerUrl = URL.createObjectURL(blob);
+      worker = new Worker(workerUrl);
+    } catch (e) {
+      stopWorker();
+    }
+    if (!worker) {
+      setTimeout(function () { useFallback(size, requestId); }, 30);
+      return;
+    }
+    worker.onmessage = function (event) {
+      if (requestId !== requestSequence) return;
+      var data = event.data || {};
+      if (data.requestId !== requestId) return;
+      stopWorker();
+      if (data.ok && validPuzzle(data.puzzle, size)) startGame(data.puzzle);
+      else useFallback(size, requestId);
+    };
+    worker.onerror = function () {
+      if (requestId !== requestSequence) return;
+      stopWorker();
+      useFallback(size, requestId);
+    };
+    worker.postMessage({ requestId: requestId, size: size, seed: seed });
+  }
+
+  function initGame() {
+    var loaded = null;
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) loaded = C.deserializeState(JSON.parse(raw));
+    } catch (e) {}
+    if (!loaded) {
+      startNewGame(7);
+      return;
+    }
+    state = loaded;
+    g = C.createGeometry(state.size);
+    focusedEdge = 0;
+    gesture = null;
+    document.getElementById('size').value = String(state.size);
+    buildBoard();
+    render();
+    if (state.done) showWinOverlay();
+    else startTimer();
+  }
+
+  document.getElementById('rules').addEventListener('click', showRules);
+  document.getElementById('new-game').addEventListener('click', function () {
+    requestNewGame(Number(document.getElementById('size').value));
+  });
+  document.getElementById('size').addEventListener('change', function () {
+    requestNewGame(Number(this.value));
+  });
+
+  document.getElementById('overlay').addEventListener('keydown', function (event) {
+    var overlay = document.getElementById('overlay');
+    if (event.key === 'Escape') {
+      if (overlay.getAttribute('aria-busy') !== 'true') {
+        event.preventDefault();
+        hideOverlay();
+      }
+      return;
+    }
+    if (event.key !== 'Tab' || !overlayOpen) return;
+    var focusable = overlayFocusables();
+    if (!focusable.length) {
+      event.preventDefault();
+      overlay.focus();
+      return;
+    }
+    var first = focusable[0];
+    var last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !overlay.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === overlay)) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+
+  window.addEventListener('resize', positionEdgeButtons);
+  window.addEventListener('pagehide', function () { syncTimer(); save(); });
+  initGame();
+})();
+</script>
+<script id="pwa">
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
